@@ -5,12 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
@@ -39,8 +42,6 @@ private enum class GalleryTab(val label: String) {
     PHOTOS("Fotos"),
     VIDEOS("Vídeos")
 }
-
-private const val GALLERY_COLUMNS = 2
 
 @Composable
 fun GallerySection(
@@ -105,11 +106,9 @@ fun GallerySection(
 }
 
 /**
- * Cuadrícula "plana" (sin scroll propio): esta sección ya vive dentro del
- * LazyColumn de la pantalla principal, así que anidar aquí un
- * LazyVerticalGrid (que también es scrollable) provoca un
- * IllegalStateException por restricciones de altura infinita. Al ser
- * listas de contenido acotadas, basta con repartirlas en filas normales.
+ * Carrusel horizontal (como "Nuestra sede"): un LazyRow desplaza en el eje
+ * contrario al LazyColumn de la pantalla principal, así que no hay
+ * conflicto de scroll ni restricciones de altura infinita.
  */
 @Composable
 private fun PhotoGrid(
@@ -122,45 +121,36 @@ private fun PhotoGrid(
         EmptyGalleryMessage("Todavía no se han añadido fotos a la galería.")
         return
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        photos.chunked(GALLERY_COLUMNS).forEach { rowPhotos ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowPhotos.forEach { photo ->
-                    Column(modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            RemoteOrPlaceholderImage(
-                                imageUrl = photo.imageUrl,
-                                contentDescription = photo.caption,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .clickable(enabled = photo.imageUrl.isNotBlank()) { onPhotoTapped(photo.imageUrl) }
-                            )
-                            if (isAdmin) {
-                                TranslucentIconButton(
-                                    icon = Icons.Default.Remove,
-                                    contentDescription = "Eliminar foto",
-                                    onClick = { onDelete(photo.id) },
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = photo.caption,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+        items(photos, key = { it.id }) { photo ->
+            Column(modifier = Modifier.width(160.dp)) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    RemoteOrPlaceholderImage(
+                        imageUrl = photo.imageUrl,
+                        contentDescription = photo.caption,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clickable(enabled = photo.imageUrl.isNotBlank()) { onPhotoTapped(photo.imageUrl) }
+                    )
+                    if (isAdmin) {
+                        TranslucentIconButton(
+                            icon = Icons.Default.Remove,
+                            contentDescription = "Eliminar foto",
+                            onClick = { onDelete(photo.id) },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                         )
                     }
                 }
-                repeat(GALLERY_COLUMNS - rowPhotos.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                Text(
+                    text = photo.caption,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+                )
             }
         }
     }
@@ -178,60 +168,51 @@ private fun VideoLinkGrid(videoLinks: List<GalleryVideoLink>, isAdmin: Boolean, 
     }
     val context = LocalContext.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        videoLinks.chunked(GALLERY_COLUMNS).forEach { rowLinks ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowLinks.forEach { link ->
-                    Column(
+        items(videoLinks, key = { it.id }) { link ->
+            Column(
+                modifier = Modifier
+                    .width(160.dp)
+                    .clickable {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, link.linkUrl.toUri()))
+                    }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                ) {
+                    RemoteOrPlaceholderImage(
+                        imageUrl = link.thumbnailImageUrl,
+                        contentDescription = link.caption,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = "Abrir vídeo",
+                        tint = Color.White,
                         modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, link.linkUrl.toUri()))
-                            }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                        ) {
-                            RemoteOrPlaceholderImage(
-                                imageUrl = link.thumbnailImageUrl,
-                                contentDescription = link.caption,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = "Abrir vídeo",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(8.dp)
-                            )
-                            if (isAdmin) {
-                                TranslucentIconButton(
-                                    icon = Icons.Default.Remove,
-                                    contentDescription = "Eliminar vídeo",
-                                    onClick = { onDelete(link.id) },
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                                )
-                            }
-                        }
-                        Text(
-                            text = link.caption,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+                            .align(Alignment.Center)
+                            .padding(8.dp)
+                    )
+                    if (isAdmin) {
+                        TranslucentIconButton(
+                            icon = Icons.Default.Remove,
+                            contentDescription = "Eliminar vídeo",
+                            onClick = { onDelete(link.id) },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                         )
                     }
                 }
-                repeat(GALLERY_COLUMNS - rowLinks.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                Text(
+                    text = link.caption,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+                )
             }
         }
     }
