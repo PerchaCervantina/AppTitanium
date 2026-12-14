@@ -32,14 +32,25 @@ data class MembershipInfo(
  * Un evento es una fecha con uno o varios grupos actuando ese día, y UN
  * único cartel para todo el evento (el cartel real del concierto, no un
  * logo por grupo). No hay descripción ni enlace.
+ *
+ * [year] se añadió después de [day]/[month] (que solo valían para mostrar
+ * la fecha) para poder calcular una fecha real y saber cuándo un evento
+ * pasa al historial. Los eventos creados antes de este cambio tienen
+ * year = 0 ("desconocido"): se consideran siempre próximos hasta que se
+ * vuelvan a guardar (lo que fija el año automáticamente).
+ *
+ * [movedToHistory] permite mandar un evento al historial a mano (botón
+ * "Al historial"), sin esperar a que pase la fecha.
  */
 data class EventEntry(
     val id: String = "",
     val day: String = "",
     val month: String = "",
+    val year: Int = 0,
     val bandNames: List<String> = emptyList(),
     val posterImageUrl: String? = null,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val movedToHistory: Boolean = false
 )
 
 data class VenuePhoto(

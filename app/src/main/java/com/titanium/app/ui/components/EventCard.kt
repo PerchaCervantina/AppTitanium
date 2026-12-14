@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.titanium.app.data.firebase.EventEntry
 import com.titanium.app.ui.admin.MONTH_ABBREVIATIONS
@@ -57,8 +60,11 @@ fun EventCard(
     event: EventEntry,
     modifier: Modifier = Modifier,
     isAdmin: Boolean = false,
+    isHistory: Boolean = false,
+    initiallyExpanded: Boolean = false,
     onSave: (EventEntry) -> Unit = {},
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    onMoveToHistory: (() -> Unit)? = null
 ) {
     var editing by remember { mutableStateOf(false) }
 
@@ -66,14 +72,16 @@ fun EventCard(
         EventEditCard(
             initial = event,
             modifier = modifier,
+            isHistory = isHistory,
             onSave = { onSave(it); editing = false },
             onCancel = { editing = false },
-            onDelete = onDelete?.let { { it(); editing = false } }
+            onDelete = onDelete?.let { { it(); editing = false } },
+            onMoveToHistory = onMoveToHistory?.let { { it(); editing = false } }
         )
         return
     }
 
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
     var showZoomedPoster by remember { mutableStateOf(false) }
 
     Card(
@@ -141,7 +149,7 @@ fun EventCard(
 /** Tarjeta en blanco para crear un evento nuevo (botón "+" de la sección). */
 @Composable
 fun NewEventCard(modifier: Modifier = Modifier, onSave: (EventEntry) -> Unit, onCancel: () -> Unit) {
-    EventEditCard(initial = null, modifier = modifier, onSave = onSave, onCancel = onCancel, onDelete = null)
+    EventEditCard(initial = null, modifier = modifier, onSave = onSave, onCancel = onCancel, onDelete = null, onMoveToHistory = null)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -149,12 +157,15 @@ fun NewEventCard(modifier: Modifier = Modifier, onSave: (EventEntry) -> Unit, on
 private fun EventEditCard(
     initial: EventEntry?,
     modifier: Modifier = Modifier,
+    isHistory: Boolean = false,
     onSave: (EventEntry) -> Unit,
     onCancel: () -> Unit,
-    onDelete: (() -> Unit)?
+    onDelete: (() -> Unit)?,
+    onMoveToHistory: (() -> Unit)? = null
 ) {
     var day by remember { mutableStateOf(initial?.day.orEmpty()) }
     var month by remember { mutableStateOf(initial?.month.orEmpty()) }
+    var year by remember { mutableStateOf(initial?.year ?: 0) }
     var bandNames by remember { mutableStateOf(initial?.bandNames ?: emptyList()) }
     var posterUrl by remember { mutableStateOf(initial?.posterImageUrl) }
     var newBandName by remember { mutableStateOf("") }
@@ -233,17 +244,22 @@ private fun EventEditCard(
                                 id = initial?.id.orEmpty(),
                                 day = day,
                                 month = month,
+                                year = year,
                                 bandNames = bandNames,
-                                posterImageUrl = posterUrl
+                                posterImageUrl = posterUrl,
+                                movedToHistory = initial?.movedToHistory ?: false
                             )
                         )
                     }
                 ) {
-                    Text(if (initial == null) "Añadir evento" else "Guardar cambios")
+                    Text(if (initial == null) "Añadir evento" else "Guardar")
                 }
                 TextButton(onClick = onCancel) { Text("Cancelar") }
-                if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("Eliminar evento") }
+                if (!isHistory && onMoveToHistory != null) {
+                    TextButton(onClick = onMoveToHistory) { Text("Al historial") }
+                }
+                if (isHistory && onDelete != null) {
+                    TextButton(onClick = onDelete) { Text("Eliminar") }
                 }
             }
         }
@@ -261,6 +277,7 @@ private fun EventEditCard(
                         calendar.timeInMillis = millis
                         day = calendar.get(Calendar.DAY_OF_MONTH).toString()
                         month = MONTH_ABBREVIATIONS[calendar.get(Calendar.MONTH)]
+                        year = calendar.get(Calendar.YEAR)
                     }
                     showDatePicker = false
                 }) { Text("Aceptar") }
@@ -274,23 +291,30 @@ private fun EventEditCard(
 
 @Composable
 private fun EventDateBadge(day: String, month: String) {
-    Box(
-        modifier = Modifier
-            .width(56.dp)
-            .size(56.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = month.uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = day,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+    // Caja de tamaño fijo: si el texto escala con el tamaño de letra del
+    // sistema (accesibilidad) sin límite, se desborda y deja de ser
+    // cuadrada. Se limita el escalado solo aquí, sin afectar al resto de
+    // la app (que sigue respetando el tamaño de letra elegido).
+    val cappedDensity = LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1.15f)) }
+    CompositionLocalProvider(LocalDensity provides cappedDensity) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .size(56.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = month.uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = day,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

@@ -44,6 +44,7 @@ import com.titanium.app.ui.admin.AddVideoLinkDialog
 import com.titanium.app.ui.admin.AdminSession
 import com.titanium.app.ui.admin.TranslucentIconButton
 import com.titanium.app.ui.components.EventCard
+import com.titanium.app.ui.components.EventHistorySection
 import com.titanium.app.ui.components.GallerySection
 import com.titanium.app.ui.components.HeaderCard
 import com.titanium.app.ui.components.IntroVideoPlayer
@@ -52,6 +53,7 @@ import com.titanium.app.ui.components.NewEventCard
 import com.titanium.app.ui.components.SectionTitle
 import com.titanium.app.ui.components.VenueSection
 import com.titanium.app.util.assetExists
+import com.titanium.app.util.isInHistory
 import kotlinx.coroutines.launch
 
 private const val INTRO_VIDEO_ASSET = "videos/intro.mp4"
@@ -164,6 +166,9 @@ private fun MainContent(
     var showAddGalleryPhoto by remember { mutableStateOf(false) }
     var showAddGalleryVideo by remember { mutableStateOf(false) }
 
+    val upcomingEvents = events.filterNot { it.isInHistory() }
+    val historyEvents = events.filter { it.isInHistory() }
+
     LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         if (isAdmin) {
             item {
@@ -207,13 +212,25 @@ private fun MainContent(
                 )
             }
         }
-        items(events, key = { it.id }) { event ->
+        items(upcomingEvents, key = { it.id }) { event ->
             EventCard(
                 event = event,
                 isAdmin = isAdmin,
                 onSave = { scope.launch { repository.addOrUpdateEvent(it) } },
+                onMoveToHistory = if (isAdmin) {
+                    { scope.launch { repository.moveEventToHistory(event.id) } }
+                } else null
+            )
+        }
+
+        item {
+            EventHistorySection(
+                events = historyEvents,
+                modifier = Modifier.padding(top = 8.dp),
+                isAdmin = isAdmin,
+                onSave = { scope.launch { repository.addOrUpdateEvent(it) } },
                 onDelete = if (isAdmin) {
-                    { scope.launch { repository.deleteEvent(event.id) } }
+                    { id -> scope.launch { repository.deleteEvent(id) } }
                 } else null
             )
         }

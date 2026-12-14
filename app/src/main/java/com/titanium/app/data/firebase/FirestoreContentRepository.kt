@@ -94,6 +94,10 @@ class FirestoreContentRepository(
         db.collection("events").document(id).delete().await()
     }
 
+    suspend fun moveEventToHistory(id: String) {
+        db.collection("events").document(id).update("movedToHistory", true).await()
+    }
+
     // ---- Nuestra sede ----
 
     fun observeVenuePhotos(): Flow<List<VenuePhoto>> = callbackFlow {
