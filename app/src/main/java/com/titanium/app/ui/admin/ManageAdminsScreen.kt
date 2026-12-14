@@ -2,6 +2,8 @@ package com.titanium.app.ui.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -112,6 +114,7 @@ fun ManageAdminsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminRow(admin: AdminEntry, adminRepository: AdminRepository) {
     val scope = rememberCoroutineScope()
@@ -127,7 +130,10 @@ private fun AdminRow(admin: AdminEntry, adminRepository: AdminRepository) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(modifier = Modifier.padding(top = 8.dp)) {
+            FlowRow(
+                modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 OutlinedButton(onClick = {
                     scope.launch {
                         if (admin.active) adminRepository.deactivateAdmin(admin.email)

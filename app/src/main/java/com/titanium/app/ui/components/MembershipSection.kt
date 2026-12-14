@@ -3,6 +3,8 @@ package com.titanium.app.ui.components
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.titanium.app.R
@@ -105,6 +110,11 @@ fun MembershipSection(
                 }
 
                 if (mainContactActions.isNotEmpty()) {
+                    // Los 3 botones deben caber en una sola fila (así se pidió
+                    // el diseño): se limita el escalado de letra solo en su
+                    // etiqueta para que no pase a 2 líneas y descuadre los
+                    // botones con tamaños de letra de accesibilidad grandes.
+                    val cappedDensity = LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1f)) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -115,7 +125,9 @@ fun MembershipSection(
                             OutlinedButton(onClick = action.onClick, modifier = Modifier.weight(1f)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(imageVector = action.icon, contentDescription = action.label)
-                                    Text(text = action.label, style = MaterialTheme.typography.labelSmall)
+                                    CompositionLocalProvider(LocalDensity provides cappedDensity) {
+                                        Text(text = action.label, style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }
@@ -140,6 +152,7 @@ fun MembershipSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MembershipEditForm(
     initial: MembershipInfo,
@@ -163,7 +176,10 @@ private fun MembershipEditForm(
         OutlinedTextField(facebookUrl, { facebookUrl = it }, label = { Text("Enlace de Facebook") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         OutlinedTextField(tiktokUrl, { tiktokUrl = it }, label = { Text("Enlace de TikTok") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico de contacto") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-        Row(modifier = Modifier.padding(top = 8.dp)) {
+        FlowRow(
+            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             OutlinedButton(onClick = { onSave(MembershipInfo(intro, instagramUrl, facebookUrl, tiktokUrl, email)) }) { Text("Guardar") }
             TextButton(onClick = onCancel) { Text("Cancelar") }
         }

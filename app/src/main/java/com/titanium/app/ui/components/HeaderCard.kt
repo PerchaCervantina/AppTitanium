@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -133,6 +135,7 @@ fun HeaderCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresentationEditForm(
     initial: PresentationInfo,
@@ -156,7 +159,10 @@ private fun PresentationEditForm(
             supportingText = { Text("Se usa tal cual para abrir Google Maps.") },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
         )
-        Row(modifier = Modifier.padding(top = 8.dp)) {
+        FlowRow(
+            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             OutlinedButton(onClick = { onSave(PresentationInfo(description, location)) }) { Text("Guardar") }
             TextButton(onClick = onCancel) { Text("Cancelar") }
         }

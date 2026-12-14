@@ -13,15 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.titanium.app.data.firebase.EventEntry
 import com.titanium.app.util.dateMillisOrNull
@@ -82,12 +85,37 @@ fun EventHistorySection(
         }
 
         AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
-            EventHistoryCalendar(
-                events = events,
-                isAdmin = isAdmin,
-                onSave = onSave,
-                onDelete = onDelete
-            )
+            Column {
+                EventHistoryCalendar(
+                    events = events,
+                    isAdmin = isAdmin,
+                    onSave = onSave,
+                    onDelete = onDelete
+                )
+
+                // Eventos sin fecha reconocible (p. ej. de antes de que el
+                // historial existiera): no pueden situarse en el calendario,
+                // pero deben seguir siendo visibles y editables por un
+                // administrador en vez de desaparecer de la app.
+                val undatedEvents = events.filter { it.dateMillisOrNull() == null }
+                if (undatedEvents.isNotEmpty()) {
+                    Text(
+                        text = "Eventos sin fecha",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp)
+                    )
+                    undatedEvents.forEach { event ->
+                        EventCard(
+                            event = event,
+                            isAdmin = isAdmin,
+                            isHistory = true,
+                            onSave = onSave,
+                            onDelete = onDelete?.let { del -> { del(event.id) } }
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -126,7 +154,7 @@ private fun EventHistoryCalendar(
                     viewedMonth -= 1
                 }
             }) {
-                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mes anterior")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mes anterior")
             }
             Text(
                 text = "${MONTH_NAMES_ES[viewedMonth]} $viewedYear",
@@ -144,7 +172,7 @@ private fun EventHistoryCalendar(
                     viewedMonth += 1
                 }
             }) {
-                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Mes siguiente")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Mes siguiente")
             }
         }
 
@@ -164,6 +192,11 @@ private fun EventHistoryCalendar(
         val firstWeekday = firstWeekdayOfMonth(viewedYear, viewedMonth)
         val totalCells = firstWeekday + totalDays
         val totalRows = (totalCells + 6) / 7
+
+        // Las celdas del calendario son circulares y de tamaño fijo: se
+        // limita el escalado de letra solo en los números de día para que
+        // no se desborden con tamaños de fuente de accesibilidad grandes.
+        val cappedDensity = LocalDensity.current.let { Density(it.density, it.fontScale.coerceAtMost(1f)) }
 
         for (row in 0 until totalRows) {
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -192,11 +225,13 @@ private fun EventHistoryCalendar(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = dayNum.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (hasEvent) Color.White else MaterialTheme.colorScheme.onSurface
-                            )
+                            CompositionLocalProvider(LocalDensity provides cappedDensity) {
+                                Text(
+                                    text = dayNum.toString(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (hasEvent) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     } else {
                         Box(modifier = Modifier.weight(1f).aspectRatio(1f))

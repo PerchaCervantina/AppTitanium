@@ -4,8 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -152,7 +155,7 @@ fun NewEventCard(modifier: Modifier = Modifier, onSave: (EventEntry) -> Unit, on
     EventEditCard(initial = null, modifier = modifier, onSave = onSave, onCancel = onCancel, onDelete = null, onMoveToHistory = null)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun EventEditCard(
     initial: EventEntry?,
@@ -235,7 +238,11 @@ private fun EventEditCard(
                 modifier = Modifier.padding(top = 8.dp)
             )
 
-            Row(modifier = Modifier.padding(top = 16.dp)) {
+            FlowRow(
+                modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 OutlinedButton(
                     enabled = day.isNotBlank() && month.isNotBlank() && bandNames.isNotEmpty(),
                     onClick = {
